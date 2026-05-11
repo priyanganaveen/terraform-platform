@@ -6,7 +6,7 @@ cost_center = "production"
 
 vpc_cidr           = "10.30.0.0/16"
 enable_nat_gateway = true
-ec2_instance_type  = "t3.medium"
+ec2_instance_type  = "t3.small"
 
 # Replace this with your office/VPN/public IP /32 before applying.
 allowed_ssh_cidr = "203.0.113.10/32"
