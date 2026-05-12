@@ -25,7 +25,9 @@ terraform_platform/
 |   |-- iam/
 |   `-- cost_governance/
 |-- cloudformation/
+|   `-- s3-iam-stack.yaml
 |-- scripts/
+|   `-- cloudformation-demo.ps1
 `-- docs/
 ```
 
@@ -56,7 +58,9 @@ Mandatory tags:
 
 ## Terraform Cloud Setup
 
-Connect each Terraform Cloud workspace to the same GitHub repository, but use a different working directory:
+This project is designed to run from Terraform Cloud using version control.
+
+Create each Terraform Cloud workspace manually, connect it to the same GitHub repository, and set a different working directory for each environment:
 
 | Workspace | Working Directory |
 | --- | --- |
@@ -64,7 +68,14 @@ Connect each Terraform Cloud workspace to the same GitHub repository, but use a 
 | `foundation-qa` | `environments/qa` |
 | `foundation-prod` | `environments/prod` |
 
-Because each folder has its own `terraform.tfvars`, Terraform Cloud can automatically load the correct values.
+Because each environment folder has its own `terraform.tfvars`, Terraform Cloud automatically loads the correct values for that workspace.
+
+Recommended workspace settings:
+
+- Execution mode: `Remote`
+- Version control: connect to this GitHub repository
+- Working directory: set to the correct environment folder
+- Auto apply: keep disabled for safer review unless you intentionally want automatic applies
 
 Before applying, update each `terraform.tfvars` file:
 
@@ -72,41 +83,37 @@ Before applying, update each `terraform.tfvars` file:
 - Set `budget_alert_email` when you are ready to create AWS Budget email alerts.
 - Keep `enable_nat_gateway = false` for dev unless you specifically need private subnet internet access.
 
-## Run With Terraform CLI
+## Deployment Workflow
 
-Dev:
+This repository does not require running `terraform plan` or `terraform apply` from the local CLI for normal deployment.
 
-```powershell
-cd environments/dev
-terraform init -reconfigure
-terraform plan
-terraform apply
-```
+Use this workflow instead:
 
-QA:
+1. Edit the Terraform files locally.
+2. Commit the changes to Git.
+3. Push the changes to GitHub.
+4. Terraform Cloud detects the GitHub change.
+5. Terraform Cloud starts a run for the connected workspace.
+6. Review the plan in Terraform Cloud.
+7. Click **Confirm & Apply** in Terraform Cloud when the plan looks correct.
 
-```powershell
-cd environments/qa
-terraform init -reconfigure
-terraform plan
-terraform apply
-```
-
-Prod:
+Example Git workflow:
 
 ```powershell
-cd environments/prod
-terraform init -reconfigure
-terraform plan
-terraform apply
+git status
+git add .
+git commit -m "Update Terraform platform"
+git push
 ```
+
+After the push, open Terraform Cloud and review the run in the matching workspace.
 
 ## Key Differences
 
 | Setting | Dev | QA | Prod |
 | --- | --- | --- | --- |
 | VPC CIDR | `10.10.0.0/16` | `10.20.0.0/16` | `10.30.0.0/16` |
-| EC2 Type | `t3.micro` | `t3.small` | `t3.medium` |
+| EC2 Type | `t3.micro` | `t3.small` | `t3.small` |
 | NAT Gateway | Disabled | Disabled | Enabled |
 | Monthly Budget | 5 USD | 15 USD | 50 USD |
 | Cost Center | `learning` | `testing` | `production` |
@@ -123,11 +130,10 @@ CloudFormation comparison demo:
 .\scripts\cloudformation-demo.ps1 -Region ap-south-1 -StackName foundation-dev-cfn-demo
 ```
 
+More CloudFormation steps are documented in `docs/cloudformation.md`.
+
 ## Cleanup
 
-Destroy the environment from its own folder:
+Destroy environments from Terraform Cloud, not from the local CLI.
 
-```powershell
-cd environments/dev
-terraform destroy
-```
+Open the correct workspace, choose the destroy option, review the destroy plan, and confirm only when you are sure you want to delete that environment's AWS resources.
